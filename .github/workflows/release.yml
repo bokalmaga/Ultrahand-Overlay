@@ -19,11 +19,11 @@ jobs:
         run: |
           git -C lib/libultrahand fetch origin nx2-develop
           git -C lib/libultrahand checkout -B nx2-develop FETCH_HEAD
-          git clone --depth 1 https://github.com third_party_kaihen
+          git clone --depth 1 https://github.com/bokalmaga/kaihen.git third_party_kaihen
 
       - name: Build ounce-devkit container
         run: |
-          git clone --depth 1 https://github.com /tmp/ounce-devkit
+          git clone --depth 1 https://github.com/ouncebrew/ounce-devkit.git /tmp/ounce-devkit
           sed -i 's/dkp-pacman -Sy --noconfirm devkitA64/true/' /tmp/ounce-devkit/Dockerfile
           docker build -t ounce-devkit:latest /tmp/ounce-devkit
 
