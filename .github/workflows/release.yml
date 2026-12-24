@@ -1,0 +1,52 @@
+name: Build Ultrahand-Overlay (Switch 2)
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Checkout nx2-develop & clone kaihen
+        run: |
+          git -C lib/libultrahand fetch origin nx2-develop
+          git -C lib/libultrahand checkout -B nx2-develop FETCH_HEAD
+          git clone --depth 1 https://github.com third_party_kaihen
+
+      - name: Build ounce-devkit container
+        run: |
+          git clone --depth 1 https://github.com /tmp/ounce-devkit
+          sed -i 's/dkp-pacman -Sy --noconfirm devkitA64/true/' /tmp/ounce-devkit/Dockerfile
+          docker build -t ounce-devkit:latest /tmp/ounce-devkit
+
+      - name: Compile ovlmenu.ovl
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work ounce-devkit:latest \
+            bash -c '
+              set -e
+              export DEVKITPRO=/opt/devkitpro
+              find /opt/devkitpro -name "kaihen.h" -print -exec cp -f third_party_kaihen/libkaihen/include/kaihen.h {} \;
+              find /opt/devkitpro -path "*kaihen*" -name "*.h" -exec dirname {} \; | sort -u | while read -r d; do
+                cp -rf third_party_kaihen/libkaihen/include/kaihen/* "$d/" || true
+              done
+              make -C third_party_kaihen/libkaihen DEVKITPRO=/opt/devkitpro
+              find /opt/devkitpro -name "libkaihen.a" -print -exec cp -f third_party_kaihen/libkaihen/build/libkaihen.a {} \;
+              make ounce NO_DOWNLOADS=1
+            '
+
+      - name: Publish Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            *.ovl
+            out/**/*.ovl
+            sdout/**
